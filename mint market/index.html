@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mini Mint Supermarket</title>
+<style>
+  :root{--accent:#2aa876;--muted:#666;--card:#fff;--bg:#f4f7f6}
+  *{box-sizing:border-box;font-family:Inter,Segoe UI,Arial,Helvetica,sans-serif;margin:0;padding:0}
+  body{background:var(--bg);color:#222;min-height:100vh}
+  header{padding:28px 16px 8px;text-align:center}
+  h1.shopname{font-size:34px;letter-spacing:1px;margin-bottom:12px}
+  nav.pages{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+  nav.pages button{background:transparent;border:2px solid transparent;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+  nav.pages button.active{border-color:var(--accent);background:rgba(42,168,118,0.08)}
+  main.container{max-width:1100px;margin:0 auto;padding:12px}
+  .page{display:none}
+  .page.active{display:block}
+  .center{display:flex;flex-direction:column;align-items:center}
+  .big-search{width:100%;max-width:720px;padding:14px 16px;border-radius:12px;border:1px solid #ddd;font-size:18px}
+  .filters{display:flex;gap:10px;align-items:center;margin:14px 0;flex-wrap:wrap;justify-content:center}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .card{background:var(--card);padding:10px;border-radius:12px;box-shadow:0 6px 14px rgba(20,20,20,0.06);position:relative}
+  .card img{width:100%;height:140px;object-fit:cover;border-radius:8px}
+  .title{font-weight:700;margin:8px 0}
+  .price-row{display:flex;justify-content:space-between;align-items:center}
+  .small-muted{font-size:12px;color:var(--muted)}
+  .actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  button.btn{padding:8px 10px;border-radius:8px;border:0;cursor:pointer}
+  button.buy{background:var(--accent);color:#fff}
+  button.ghost{background:transparent;border:1px solid #ddd}
+  .heart{position:absolute;top:10px;right:10px;background:#fff;border-radius:50%;padding:8px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,0.06)}
+  .control{display:flex;gap:8px;align-items:center;margin-top:8px;justify-content:center}
+  .control input[type=number]{width:90px;padding:6px;border-radius:6px;border:1px solid #ddd}
+  .two-col{display:grid;grid-template-columns:260px 1fr;gap:14px}
+  aside.cat-list{background:var(--card);padding:12px;border-radius:10px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px;overflow:hidden}
+  th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}
+  th{background:#fafafa}
+  form.card-form{background:var(--card);padding:12px;border-radius:10px;display:flex;flex-direction:column;gap:10px}
+  label{font-size:13px}
+  input,select,textarea{padding:8px;border-radius:8px;border:1px solid #ddd}
+  .cart-list{display:flex;flex-direction:column;gap:10px}
+  .cart-item{display:flex;gap:12px;align-items:center;background:var(--card);padding:10px;border-radius:10px}
+  .cart-item img{width:84px;height:64px;object-fit:cover;border-radius:8px}
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45)}
+  .modal.show{display:flex}
+  .modal .dialog{background:#fff;padding:18px;border-radius:10px;width:420px;max-width:94%}
+  footer{padding:24px;text-align:center;font-size:13px;color:var(--muted)}
+  @media(max-width:900px){.two-col{grid-template-columns:1fr} .grid{grid-template-columns:repeat(2,1fr)} .big-search{font-size:16px}}
+  @media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <header>
+    <h1 class="shopname">Mini Mint Supermarket</h1>
+    <nav class="pages" id="mainNav">
+      <button data-page="home" class="active">Home</button>
+      <button data-page="inventory">Inventory</button>
+      <button data-page="addproduct">Add Product</button>
+      <button data-page="stock">Stock</button>
+      <button data-page="cart">Cart</button>
+      <button data-page="wishlist">Wishlist</button>
+      <button data-page="orders">Orders</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="home" class="page active">
+      <div class="center">
+        <h2 class="small-muted">Home</h2>
+        <input id="searchInput" class="big-search" placeholder="Search items, e.g. apple, rice..." />
+        <div class="filters">
+          <select id="categoryFilter"><option value="all">All Categories</option></select>
+          <select id="sortSelect"><option value="default">Sort: Default</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option></select>
+        </div>
+      </div>
+      <div id="itemsGrid" class="grid" style="margin-top:12px"></div>
+    </section>
+
+    <!-- INVENTORY -->
+    <section id="inventory" class="page">
+      <div class="two-col">
+        <aside class="cat-list">
+          <h3>Categories</h3>
+          <div id="categoryList"></div>
+          <hr style="margin:8px 0">
+          <div>
+            <input id="newCategoryName" placeholder="Add category" style="width:100%;padding:8px;border-radius:6px;border:1px solid #ddd">
+            <button id="addCategoryBtn" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--accent);color:#fff;border:0;cursor:pointer;width:100%">Add Category</button>
+          </div>
+        </aside>
+        <div>
+          <h3>Items in <span id="invCategoryLabel">All</span></h3>
+          <div id="inventoryGrid" class="grid" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADD / EDIT PRODUCT -->
+    <section id="addproduct" class="page">
+      <h3>Add / Edit Product</h3>
+      <form id="productForm" class="card-form">
+        <input type="hidden" id="editProductId">
+        <label>Product name<input id="prodName" placeholder="e.g. Apple (Per kg)"></label>
+        <label>Image URL<input id="prodImg" placeholder="https://..."></label>
+        <label>Rate (per unit or per kg)<input id="prodRate" type="number" min="0" step="0.01"></label>
+        <label>Stock count<input id="prodStock" type="number" min="0"></label>
+        <label>Discount % <input id="prodDiscount" type="number" min="0" max="100" value="0"></label>
+        <label>Category <select id="prodCategory"></select></label>
+        <div style="display:flex;gap:8px">
+          <button type="submit" class="btn buy">Save Product</button>
+          <button type="button" id="resetForm" class="btn ghost">Reset</button>
+        </div>
+      </form>
+      <hr style="margin:12px 0">
+      <h3>Preview of selected category</h3>
+      <div id="addProdPreview" class="grid"></div>
+    </section>
+
+    <!-- STOCK -->
+    <section id="stock" class="page">
+      <h3>Stock (Table)</h3>
+      <table id="stockTable">
+        <thead><tr><th>Image</th><th>Name</th><th>Rate</th><th>Stock</th><th>Discount</th><th>Action</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- CART -->
+    <section id="cart" class="page">
+      <h3>Cart</h3>
+      <div id="cartList" class="cart-list"></div>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <div class="small-muted" id="cartSummary"></div>
+        <div><button id="placeOrderBtn" class="btn buy">Place Order</button></div>
+      </div>
+    </section>
+
+    <!-- WISHLIST -->
+    <section id="wishlist" class="page">
+      <h3>Wishlist</h3>
+      <div id="wishlistGrid" class="grid"></div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="orders" class="page">
+      <h3>Orders</h3>
+      <div id="ordersList"></div>
+    </section>
+  </main>
+
+  <!-- ORDER MODAL -->
+  <div class="modal" id="orderModal">
+    <div class="dialog">
+      <h3>Customer Details</h3>
+      <form id="orderForm" style="display:flex;flex-direction:column;gap:8px">
+        <input id="custName" placeholder="Full name" required>
+        <input id="custAddress" placeholder="Address" required>
+        <input id="custPincode" placeholder="Pincode" required>
+        <input id="custPhone" placeholder="Phone number" required>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="cancelOrder" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn buy">Confirm Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer>Mini Mint Supermarket • Demo app • Data stored in browser</footer>
+
+<script>
+/* ---------------- Data & helpers ---------------- */
+const sampleData = {
+  categories: ['Fruits','Vegetables','Dairy','Bakery','Grains','Snacks','Beverages','chocolate','dress','personal care','oils & suace'],
+  items: [
+    {id:genId(),name:'Apple (Per kg)',img:'https://images.unsplash.com/photo-1567306226416-28f0efdc88ce',rate:150,stock:30,discount:5,category:'Fruits',type:'kg'},
+    {id:genId(),name:'Banana (Per kg)',img:'https://img.freepik.com/free-photo/view-banana-fruits_23-2150823149.jpg',rate:50,stock:100,discount:0,category:'Fruits',type:'kg'},
+    {id:genId(),name:'Milk (1L)',img:'https://img1.wsimg.com/isteam/ip/f747041a-a585-4e5f-bdf2-ccfd717ec4e6/B612_20220422_111958_597.jpg',rate:60,stock:80,discount:10,category:'Dairy',type:'pack'},
+    {id:genId(),name:'Brown Bread (400g)',img:'https://cdn.shopify.com/s/files/1/0252/3027/8701/files/brown_breadlogo_1_1_1_480x480.png?v=1686307802',rate:45,stock:40,discount:0,category:'Bakery',type:'pack'},
+    {id:genId(),name:'Rice (1kg)',img:'https://www.businessoffood.in/wp-content/uploads/2025/04/sp_hero_img_ricegrain.jpg',rate:80,stock:200,discount:12,category:'Grains',type:'pack'},
+    {id:genId(),name:'Potato (Per kg)',img:'https://www.simplotfoods.com/_next/image?url=https%3A%2F%2Fimages.ctfassets.net%2F0dkgxhks0leg%2FRKiZ605RAV8kjDQnxFCWP%2Fb03b8729817c90b29b88d536bfd37ac5%2F9-Unusual-Uses-For-Potatoes.jpg%3Ffm%3Dwebp&w=1920&q=75',rate:30,stock:120,discount:0,category:'Vegetables',type:'kg'},
+    {id:genId(),name:'orange (Per kg)',img:'https://tacomaboys.com/wp-content/uploads/2020/04/TB-27-8701-394x558.jpg',rate:85,stock:20,discount:0,category:'Fruits',type:'kg'},
+    ]
+};
+
+function genId(){return 'id'+Math.random().toString(36).slice(2,9)}
+
+function saveState(){localStorage.setItem('mini_mint', JSON.stringify(state))}
+function loadState(){
+  const raw = localStorage.getItem('mini_mint');
+  if(raw) return JSON.parse(raw);
+  return {categories:sampleData.categories.slice(), items:sampleData.items.slice(), cart:[], wishlist:[], orders:[]}
+}
+
+const state = loadState();
+
+/* ---------------- UI refs ---------------- */
+const pages = document.querySelectorAll('nav.pages button');
+const pageSections = document.querySelectorAll('.page');
+const categoryFilter = document.getElementById('categoryFilter');
+const itemsGrid = document.getElementById('itemsGrid');
+const searchInput = document.getElementById('searchInput');
+const sortSelect = document.getElementById('sortSelect');
+
+const categoryList = document.getElementById('categoryList');
+const invCategoryLabel = document.getElementById('invCategoryLabel');
+const inventoryGrid = document.getElementById('inventoryGrid');
+
+const prodCategory = document.getElementById('prodCategory');
+const productForm = document.getElementById('productForm');
+const addProdPreview = document.getElementById('addProdPreview');
+
+const stockTableBody = document.querySelector('#stockTable tbody');
+const cartListEl = document.getElementById('cartList');
+const cartSummaryEl = document.getElementById('cartSummary');
+const placeOrderBtn = document.getElementById('placeOrderBtn');
+
+const wishlistGrid = document.getElementById('wishlistGrid');
+const ordersList = document.getElementById('ordersList');
+
+const orderModal = document.getElementById('orderModal');
+const orderForm = document.getElementById('orderForm');
+
+const newCategoryName = document.getElementById('newCategoryName');
+const addCategoryBtn = document.getElementById('addCategoryBtn');
+
+/* ---------------- Navigation ---------------- */
+pages.forEach(btn=>btn.addEventListener('click', ()=>{
+  pages.forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const page = btn.dataset.page;
+  showPage(page);
+}));
+
+function showPage(name){
+  pageSections.forEach(s=>s.classList.remove('active'));
+  const target = document.getElementById(name);
+  if(target) target.classList.add('active');
+  if(name==='home') renderItems();
+  if(name==='inventory') renderCategories();
+  if(name==='addproduct') refreshAddProductForm();
+  if(name==='stock') renderStockTable();
+  if(name==='cart') renderCart();
+  if(name==='wishlist') renderWishlist();
+  if(name==='orders') renderOrders();
+}
+
+/* ---------------- Render helpers ---------------- */
+function renderCategoryOptions(){
+  categoryFilter.innerHTML=''; prodCategory.innerHTML='';
+  const optAll=document.createElement('option'); optAll.value='all'; optAll.textContent='All Categories'; categoryFilter.appendChild(optAll);
+  state.categories.forEach(cat=>{
+    const o=document.createElement('option'); o.value=cat; o.textContent=cat; categoryFilter.appendChild(o);
+    const p=document.createElement('option'); p.value=cat; p.textContent=cat; prodCategory.appendChild(p);
+  });
+}
+
+function renderItems(){
+  renderCategoryOptions();
+  const q = (searchInput.value||'').toLowerCase();
+  const cat = categoryFilter.value||'all';
+  let items = state.items.slice();
+  if(cat!=='all') items = items.filter(i=>i.category===cat);
+  if(q) items = items.filter(i=>i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q));
+  const sort = sortSelect.value;
+  if(sort==='price-asc') items.sort((a,b)=>a.rate-b.rate);
+  if(sort==='price-desc') items.sort((a,b)=>b.rate-a.rate);
+
+  itemsGrid.innerHTML='';
+  items.forEach(it=>{
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `
+      <div class="heart" data-id="${it.id}" title="Add to wishlist">${ state.wishlist.includes(it.id) ? '♥' : '♡' }</div>
+      <img src="${it.img}?auto=compress&fit=crop&w=600&q=60" alt>
+      <div class="title">${it.name}</div>
+      <div class="price-row"><div class="small-muted">₹${it.rate.toFixed(2)}</div><div class="small-muted">Stock: ${it.stock}</div></div>
+      <div class="small-muted">Discount: ${it.discount}%</div>
+      <div class="control">
+        <label style="font-size:13px">${it.type==='kg'?'Kg':'Pack'}:</label>
+        <input data-id="${it.id}" class="qtyInput" type="number" min="${it.type==='kg'?0.1:1}" step="${it.type==='kg'?0.1:1}" value="${it.type==='kg'?1:1}">
+      </div>
+      <div style="margin-top:8px" id="priceDisplay-${it.id}" class="small-muted">Final: ₹${calcFinalPrice(it.rate, it.discount, (it.type==='kg'?1:1)).toFixed(2)}</div>
+      <div class="actions">
+        <button class="btn buy addCart" data-id="${it.id}">Add to Cart</button>
+        <button class="btn ghost placeNow" data-id="${it.id}">Order Now</button>
+      </div>
+    `;
+    itemsGrid.appendChild(card);
+  });
+}
+
+/* Inventory */
+function renderCategories(){
+  renderCategoryOptions();
+  categoryList.innerHTML='';
+  state.categories.forEach(cat=>{
+    const d=document.createElement('div'); d.style.padding='6px 0';
+    const btn=document.createElement('button'); btn.textContent=cat; btn.style.border='0'; btn.style.background='transparent'; btn.style.cursor='pointer';
+    btn.addEventListener('click', ()=> renderInventoryFor(cat));
+    d.appendChild(btn); categoryList.appendChild(d);
+  });
+  renderInventoryFor('All');
+}
+
+function renderInventoryFor(cat){
+  invCategoryLabel.textContent = cat;
+  inventoryGrid.innerHTML='';
+  const items = (cat==='All')? state.items : state.items.filter(i=>i.category===cat);
+  items.forEach(it=>{
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML=`
+      <img src="${it.img}?auto=compress&fit=crop&w=600&q=60">
+      <div class="title">${it.name}</div>
+      <div class="small-muted">₹${it.rate.toFixed(2)}</div>
+      <div class="small-muted">Stock: ${it.stock}</div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn" data-id="${it.id}" data-action="edit">Edit</button>
+        <button class="btn" data-id="${it.id}" data-action="remove">Remove</button>
+      </div>
+    `;
+    inventoryGrid.appendChild(card);
+  });
+}
+
+/* Add product preview refresh */
+function refreshAddProductForm(){
+  renderCategoryOptions();
+  prodCategory.value = state.categories[0]||'';
+  addProdPreview.innerHTML='';
+  const cat = prodCategory.value || state.categories[0];
+  const items = state.items.filter(i=>i.category===cat);
+  items.forEach(it=>{
+    const card=document.createElement('div'); card.className='card';
+    card.innerHTML = `
+      <img src="${it.img}?auto=compress&fit=crop&w=600&q=60">
+      <div class="title">${it.name}</div>
+      <div class="small-muted">₹${it.rate.toFixed(2)}</div>
+      <div class="small-muted">Stock:${it.stock}</div>
+      <div style="margin-top:8px;display:flex;gap:8px;justify-content:center">
+        <button class="btn" data-id="${it.id}" data-action="edit">Edit</button>
+        <button class="btn" data-id="${it.id}" data-action="remove">Remove</button>
+      </div>
+    `;
+    addProdPreview.appendChild(card);
+  });
+}
+
+/* Stock table */
+function renderStockTable(){
+  stockTableBody.innerHTML='';
+  state.items.forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="width:90px"><img src="${it.img}?auto=compress&fit=crop&w=200&q=60" style="width:80px;height:50px;object-fit:cover;border-radius:6px"></td>
+      <td>${it.name}</td>
+      <td>₹${it.rate.toFixed(2)}</td>
+      <td>${it.stock}</td>
+      <td>${it.discount}%</td>
+      <td><button class="btn" data-id="${it.id}" data-action="restore">Restore +10</button></td>`;
+    stockTableBody.appendChild(tr);
+  });
+}
+
+/* Cart render */
+function renderCart(){
+  cartListEl.innerHTML='';
+  const cart = state.cart;
+  if(!cart || cart.length===0){ cartListEl.innerHTML='<div class="small-muted">Cart is empty</div>'; cartSummaryEl.textContent=''; return; }
+  let total=0;
+  cart.forEach(ci=>{
+    const it = state.items.find(x=>x.id===ci.id);
+    if(!it) return;
+    const priceBefore = it.rate * ci.qty;
+    const after = priceBefore * (1 - it.discount/100);
+    total += after;
+    const div = document.createElement('div'); div.className='cart-item';
+    div.innerHTML = `
+      <img src="${it.img}?auto=compress&fit=crop&w=200&q=60">
+      <div style="flex:1">
+        <div style="font-weight:700">${it.name}</div>
+        <div class="small-muted">Rate: ₹${it.rate.toFixed(2)} • Discount: ${it.discount}%</div>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label>${it.type==='kg'?'Kg':'Pack'}:</label>
+          <input data-id="${it.id}" class="cartQty" type="number" min="${it.type==='kg'?0.1:1}" step="${it.type==='kg'?0.1:1}" value="${ci.qty}">
+          <div class="small-muted">Before: ₹${priceBefore.toFixed(2)}</div>
+          <div class="small-muted">After: ₹${after.toFixed(2)}</div>
+          <div class="small-muted">Arrival: ${new Date(ci.arrival).toLocaleDateString()}</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="small-muted">Stock: ${it.stock}</div>
+        <div style="margin-top:8px">
+          <button class="btn" data-id="${it.id}" data-action="removeCart">Remove</button>
+          <button class="btn" data-id="${it.id}" data-action="editCart">Edit</button>
+        </div>
+      </div>
+    `;
+    cartListEl.appendChild(div);
+  });
+  cartSummaryEl.textContent = 'Total: ₹' + total.toFixed(2);
+}
+
+/* Wishlist render */
+function renderWishlist(){
+  wishlistGrid.innerHTML='';
+  if(state.wishlist.length===0){ wishlistGrid.innerHTML='<div class="small-muted">No items in wishlist</div>'; return; }
+  state.wishlist.forEach(id=>{
+    const it = state.items.find(x=>x.id===id); if(!it) return;
+    const card=document.createElement('div'); card.className='card';
+    const arrivalDate = nextArrivalDate();
+    card.innerHTML = `
+      <img src="${it.img}?auto=compress&fit=crop&w=600&q=60">
+      <div class="title">${it.name}</div>
+      <div class="small-muted">₹${it.rate.toFixed(2)} • Discount: ${it.discount}%</div>
+      <div class="small-muted">Arrival: ${arrivalDate}</div>
+      <div style="margin-top:8px;display:flex;gap:8px;justify-content:center">
+        <button class="btn buy" data-id="${it.id}" data-action="wishAddCart">Add to Cart</button>
+        <button class="btn" data-id="${it.id}" data-action="wishRemove">Remove</button>
+      </div>
+    `;
+    wishlistGrid.appendChild(card);
+  });
+}
+
+/* Orders render */
+function renderOrders(){
+  ordersList.innerHTML='';
+  if(state.orders.length===0){ ordersList.innerHTML='<div class="small-muted">No orders yet</div>'; return; }
+  state.orders.slice().reverse().forEach(o=>{
+    const d=document.createElement('div'); d.className='card'; d.style.marginBottom='10px';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between">
+      <div><strong>Order #${o.id}</strong><div class="small-muted">Placed: ${new Date(o.placed).toLocaleString()}</div><div class="small-muted">Deliver: ${new Date(o.arrival).toLocaleString()}</div></div>
+      <div><strong>₹${o.total.toFixed(2)}</strong></div></div>
+      <hr>
+      <div><strong>Customer:</strong> ${o.customer.name}, ${o.customer.phone}<br>${o.customer.address} - ${o.customer.pincode}</div>
+      <hr>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:8px">
+        ${o.items.map(it => `<div style="background:#fafafa;padding:8px;border-radius:8px">
+           <img src="${it.img}?auto=compress&fit=crop&w=200&q=60" style="width:100%;height:80px;object-fit:cover;border-radius:6px">
+           <div style="font-weight:700">${it.name}</div>
+           <div class="small-muted">₹${it.rate.toFixed(2)} x ${it.qty}</div>
+           <div class="small-muted">Disc: ${it.discount}%</div>
+         </div>`).join('')}
+      </div>`;
+    ordersList.appendChild(d);
+  });
+}
+
+/* ---------------- Actions & event delegation ---------------- */
+searchInput.addEventListener('input', ()=> renderItems());
+categoryFilter.addEventListener('change', ()=> renderItems());
+sortSelect.addEventListener('change', ()=> renderItems());
+
+document.body.addEventListener('click', e=>{
+  const t = e.target;
+  // hearts
+  if(t.closest('.heart')){
+    const id = t.closest('.heart').dataset.id;
+    toggleWishlist(id);
+    renderItems(); renderWishlist();
+    return;
+  }
+  // add to cart from home
+  if(t.classList.contains('addCart')){ const id = t.dataset.id; addToCart(id); renderCart(); return; }
+  // place now from home: open order modal for single item
+  if(t.classList.contains('placeNow')){ const id = t.dataset.id; startQuickOrder(id); return; }
+  // inventory/edit/remove buttons (data-action)
+  if(t.dataset.action==='edit'){ startEdit(t.dataset.id); return; }
+  if(t.dataset.action==='remove'){ removeProduct(t.dataset.id); return; }
+  if(t.dataset.action==='restore'){ restoreStock(t.dataset.id); return; }
+  // wishlist actions
+  if(t.dataset.action==='wishAddCart'){ addToCart(t.dataset.id); removeFromWishlist(t.dataset.id); renderWishlist(); renderCart(); return; }
+  if(t.dataset.action==='wishRemove'){ removeFromWishlist(t.dataset.id); renderWishlist(); return; }
+  // stock table restore handled above
+  // cart actions
+  if(t.dataset.action==='removeCart'){ removeFromCart(t.dataset.id); renderCart(); return; }
+  if(t.dataset.action==='editCart'){ // open edit in addproduct for ease
+    const prod = state.items.find(x=>x.id===t.dataset.id); if(prod) { startEdit(prod.id); showPage('addproduct'); }
+    return;
+  }
+});
+
+// quantity inputs in home (update price display)
+document.body.addEventListener('input', e=>{
+  if(e.target.classList.contains('qtyInput')){
+    const id = e.target.dataset.id; const qty = parseFloat(e.target.value) || 0;
+    const it = state.items.find(i=>i.id===id); if(!it) return;
+    const final = calcFinalPrice(it.rate, it.discount, qty);
+    const el = document.getElementById('priceDisplay-'+id);
+    if(el) el.textContent = 'Final: ₹' + final.toFixed(2);
+  }
+});
+
+// cart qty change
+document.body.addEventListener('change', e=>{
+  if(e.target.classList.contains('cartQty')){
+    const id = e.target.dataset.id; const val = parseFloat(e.target.value) || 1;
+    updateCartQty(id, val); renderCart();
+  }
+});
+
+/* ---------------- Add category ---------------- */
+addCategoryBtn && addCategoryBtn.addEventListener('click', ()=>{
+  const n = newCategoryName.value.trim(); if(!n) return alert('Enter category name');
+  if(state.categories.includes(n)) return alert('Category exists');
+  state.categories.push(n); saveState(); renderCategories(); renderCategoryOptions(); newCategoryName.value='';
+});
+
+/* ---------------- Product form submit (add / update) ---------------- */
+productForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const id = document.getElementById('editProductId').value;
+  const name = document.getElementById('prodName').value.trim();
+  const img = document.getElementById('prodImg').value.trim() || 'https://via.placeholder.com/300';
+  const rate = parseFloat(document.getElementById('prodRate').value) || 0;
+  const stock = parseInt(document.getElementById('prodStock').value) || 0;
+  const discount = parseFloat(document.getElementById('prodDiscount').value) || 0;
+  const category = document.getElementById('prodCategory').value || 'Uncategorized';
+  const type = (name.toLowerCase().includes('kg') || name.toLowerCase().includes('per kg')) ? 'kg' : 'pack';
+  if(id){
+    const it = state.items.find(x=>x.id===id); if(!it) return alert('Item not found');
+    it.name=name; it.img=img; it.rate=rate; it.stock=stock; it.discount=discount; it.category=category; it.type=type;
+  } else {
+    state.items.push({id:genId(), name, img, rate, stock, discount, category, type});
+  }
+  saveState(); productForm.reset(); document.getElementById('editProductId').value=''; refreshAddProductForm(); renderItems(); renderInventoryFor('All'); renderStockTable(); alert('Product saved');
+});
+
+/* ---------------- Restore stock ---------------- */
+function restoreStock(id){
+  const it = state.items.find(x=>x.id===id); if(!it) return;
+  it.stock += 10; saveState(); renderStockTable();
+}
+
+/* ---------------- Edit & remove product ---------------- */
+function startEdit(id){
+  const it = state.items.find(x=>x.id===id); if(!it) return;
+  document.getElementById('editProductId').value = it.id;
+  document.getElementById('prodName').value = it.name;
+  document.getElementById('prodImg').value = it.img;
+  document.getElementById('prodRate').value = it.rate;
+  document.getElementById('prodStock').value = it.stock;
+  document.getElementById('prodDiscount').value = it.discount;
+  document.getElementById('prodCategory').value = it.category;
+  // show addproduct
+  window.location.hash='addproduct';
+  showPage('addproduct');
+}
+
+function removeProduct(id){
+  if(!confirm('Remove this product?')) return;
+  state.items = state.items.filter(x=>x.id!==id);
+  state.cart = state.cart.filter(x=>x.id!==id);
+  state.wishlist = state.wishlist.filter(x=>x!==id);
+  saveState();
+  renderItems(); renderInventoryFor('All'); renderStockTable(); renderCart(); renderWishlist();
+}
+
+/* ---------------- Cart operations ---------------- */
+function addToCart(id){
+  const it = state.items.find(x=>x.id===id); if(!it) return alert('Item not found');
+  const qtyInput = document.querySelector('.qtyInput[data-id="'+id+'"]');
+  const qty = qtyInput ? parseFloat(qtyInput.value) || 1 : 1;
+  // arrival 3 days later
+  const placed = Date.now(); const arrival = placed + (3*24*60*60*1000);
+  const existing = state.cart.find(c=>c.id===id);
+  if(existing){
+    existing.qty = parseFloat(existing.qty) + parseFloat(qty);
+    existing.arrival = arrival;
+  } else {
+    state.cart.push({id, qty:parseFloat(qty), arrival});
+  }
+  saveState(); renderCart(); alert('Added to cart');
+}
+
+function removeFromCart(id){
+  state.cart = state.cart.filter(x=>x.id!==id);
+  saveState(); renderCart();
+}
+
+function updateCartQty(id, qty){
+  const it = state.cart.find(x=>x.id===id); if(!it) return;
+  it.qty = parseFloat(qty);
+  saveState();
+}
+
+/* ---------------- Wishlist ---------------- */
+function toggleWishlist(id){
+  if(state.wishlist.includes(id)) state.wishlist = state.wishlist.filter(x=>x!==id);
+  else state.wishlist.push(id);
+  saveState();
+}
+function removeFromWishlist(id){ state.wishlist = state.wishlist.filter(x=>x!==id); saveState(); }
+
+/* ---------------- Order flow ---------------- */
+placeOrderBtn.addEventListener('click', ()=>{
+  if(state.cart.length===0) return alert('Cart is empty');
+  orderModal.classList.add('show');
+});
+document.getElementById('cancelOrder').addEventListener('click', ()=> orderModal.classList.remove('show'));
+
+orderForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = document.getElementById('custName').value.trim();
+  const addr = document.getElementById('custAddress').value.trim();
+  const pin = document.getElementById('custPincode').value.trim();
+  const phone = document.getElementById('custPhone').value.trim();
+  if(!name || !addr || !pin || !phone) return alert('Fill details');
+
+  const items = state.cart.map(ci=>{
+    const it = state.items.find(x=>x.id===ci.id);
+    return {id:it.id, name:it.name, img:it.img, rate:it.rate, discount:it.discount, qty:ci.qty};
+  });
+  let total = 0; items.forEach(i=> total += i.rate * i.qty * (1 - i.discount/100));
+  const placed = Date.now(); const arrival = placed + (3*24*60*60*1000);
+  const order = {id:genId(), items, customer:{name, address:addr, pincode:pin, phone}, placed, arrival, total};
+  state.orders.push(order);
+  // reduce stock
+  items.forEach(itm=>{
+    const prod = state.items.find(x=>x.id===itm.id);
+    if(prod){
+      prod.stock = Math.max(0, prod.stock - Math.ceil(itm.qty));
+    }
+  });
+  state.cart = [];
+  saveState(); orderModal.classList.remove('show'); renderCart(); renderOrders(); renderStockTable();
+  alert('Your order is placed and will be delivered soon');
+  const msg = new SpeechSynthesisUtterance('Your order is placed successfully. It will be delivered soon.');
+  window.speechSynthesis.speak(msg);
+});
+
+/* Quick single-item order */
+function startQuickOrder(id){
+  // add single item to cart with selected qty then open order modal
+  const qtyInput = document.querySelector('.qtyInput[data-id="'+id+'"]');
+  const qty = qtyInput ? parseFloat(qtyInput.value)||1 : 1;
+  const placed = Date.now(); const arrival = placed + (3*24*60*60*1000);
+  const existing = state.cart.find(c=>c.id===id);
+  if(existing) existing.qty += qty;
+  else state.cart.push({id, qty, arrival});
+  saveState(); showPage('cart'); orderModal.classList.add('show'); renderCart();
+}
+
+/* ---------------- Utilities ---------------- */
+function calcFinalPrice(rate, discount, qty){ return (rate * qty) * (1 - discount/100); }
+function nextArrivalDate(){ const d = new Date(Date.now()+3*24*60*60*1000); return d.toLocaleDateString(); }
+
+/* ---------------- Init render ---------------- */
+renderItems(); renderCategories(); refreshAddProductForm(); renderStockTable(); renderCart(); renderWishlist(); renderOrders(); saveState();
+
+</script>
+</body>
+</html>
